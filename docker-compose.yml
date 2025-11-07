@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # React Frontend
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000/api
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - server
+    networks:
+      - stamp-pdf-network
+
+  # Express Backend
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+      - PORT=5000
+      - FRONTEND_URL=http://localhost:3000
+      - DATABASE_URL=postgresql://postgres:password@db:5432/stamp_pdf_db
+      - JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
+      - JWT_EXPIRES_IN=7d
+      - JWT_REFRESH_SECRET=your-refresh-token-secret
+      - JWT_REFRESH_EXPIRES_IN=30d
+      - AWS_ACCESS_KEY_ID=your-aws-access-key
+      - AWS_SECRET_ACCESS_KEY=your-aws-secret-key
+      - AWS_REGION=us-east-1
+      - AWS_S3_BUCKET=your-s3-bucket-name
+      - SENDGRID_API_KEY=your-sendgrid-api-key
+      - STRIPE_PUBLISHABLE_KEY=pk_test_your-stripe-publishable-key
+      - STRIPE_SECRET_KEY=sk_test_your-stripe-secret-key
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    depends_on:
+      - db
+      - redis
+    networks:
+      - stamp-pdf-network
+
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=stamp_pdf_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./server/prisma/migrations:/docker-entrypoint-initdb.d
+    networks:
+      - stamp-pdf-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - stamp-pdf-network
+
+  # pgAdmin (Database Management)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@stamppdf.com
+      - PGADMIN_DEFAULT_PASSWORD=admin123
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    networks:
+      - stamp-pdf-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  stamp-pdf-network:
+    driver: bridge
